@@ -106,7 +106,7 @@ end
 
 -- Registers the options page.
 function Module:OnInitialize()
-  -- Always on, with no switch (CLAUDE.md section 7 exception).
+  -- Always on, with no switch (CLAUDE.md section 7).
   self.db.enabled = true
   self:RegisterOptionsPage()
 end

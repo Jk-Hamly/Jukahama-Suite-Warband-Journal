@@ -109,12 +109,18 @@ ns.BOSS_LOOT = {
     { name = "Mekgineer Thermaplugg", portrait = 607714, loot = "9492:40;9458:25;9461:20;9459:15;11139:5;4413:2;9153:5;9299:5;11828:15;4411:2" },
     { name = "Grubbis", portrait = 607628, loot = "274043:68.42;9445:26.32;274042:5.26;10998:5.26" },
   } },
-  { id = 189, name = "Scarlet Monastery", kind = "dungeon", levels = "30-38", bosses = {
+  { id = 189, name = "Scarlet Monastery: Graveyard", kind = "dungeon", levels = "26-36", bosses = {
     { name = "Interrogator Vishas", portrait = 607662, loot = "7682:53.57;7683:39.29;274290:14.29" },
     { name = "Bloodmage Thalnos", portrait = 607557, loot = "7685:51.85;7684:29.63;274291:25.93;252515:7.41;252816:3.7" },
+  } },
+  { id = 189, name = "Scarlet Monastery: Library", kind = "dungeon", levels = "29-39", bosses = {
     { name = "Houndmaster Loksey", portrait = 607648, loot = "7710:58.33;3456:41.67;7756:41.67;274292:0" },
     { name = "Arcanist Doan", portrait = 607545, loot = "7713:50;274293:33.33;7714:16.67;251399:16.67;252845:8.33;252847:8.33;7146:50;274294:50;7712:41.67;7711:8.33;273169:16.67;5536:8.33" },
+  } },
+  { id = 189, name = "Scarlet Monastery: Armory", kind = "dungeon", levels = "32-42", bosses = {
     { name = "Herod", portrait = 607640, loot = "7718:36.36;7719:27.27;7717:18.18;274295:18.18;255730:18.18" },
+  } },
+  { id = 189, name = "Scarlet Monastery: Cathedral", kind = "dungeon", levels = "35-45", bosses = {
     { name = "High Inquisitor Fairbanks", portrait = 607642, loot = "19509:45.45;19507:27.27;19508:27.27;215376:9.09" },
     { name = "High Inquisitor Whitemane", portrait = 607643, loot = "7723:45.45;7720:36.36;7722:36.36;7721:27.27;7724:18.18;7726:9.09;254040:9.09;254048:9.09" },
   } },

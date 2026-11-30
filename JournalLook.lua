@@ -25,6 +25,25 @@ ns.Look = {
   -- at (the quest log card's, Style.QuestLog.CARD_LEVEL).
   CARD_HEIGHT = 120,
   CARD_MAP_LEVEL = 2,
+  -- The loot page that docks beside the map (a boss marker opens it): as wide as one of the
+  -- journal's two pages.
+  BOSS_PAGE_WIDTH = 490,
+  -- Its close button, in the page's top-right margin (off the page's top-right corner).
+  BOSS_PAGE_CLOSE_OFFSET = { -12, -4 },
+  -- The soft pulse on a loot row a search or a boss marker leads to: the selected row's glow,
+  -- brightening to PULSE_ALPHA and fading back PULSE_COUNT times, each half PULSE_SECONDS long.
+  PULSE_ALPHA = 0.8,
+  PULSE_COUNT = 3,
+  PULSE_SECONDS = 0.45,
+  -- The search's suggestions under its box: how many at most, the room round them inside their
+  -- panel, and how far above the instance list the panel sits.
+  SUGGESTION_COUNT = 5,
+  SUGGESTION_PADDING = 6,
+  SUGGESTION_FRAME_LEVEL = 10,
+  -- A suggestion's icon, telling what it leads to: Blizzard's map icons for a dungeon, a raid and
+  -- a boss (an item shows its own icon), at this size.
+  SUGGESTION_ICONS = { dungeon = "dungeon", raid = "raid", boss = "dungeonskull" },
+  SUGGESTION_ICON_SIZE = 16,
   -- An item on the dungeon page: its name's and drop chance's fonts, a step under the
   -- spellbook's entry fonts (16 and 12).
   LOOT_FONT_NAME = "SystemFont_Med3",

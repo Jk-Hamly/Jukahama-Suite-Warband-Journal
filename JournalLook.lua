@@ -1,14 +1,10 @@
 local addonName, ns = ...
 local Jukahama = Jukahama
 
--- The journal's own look: its window, its pages' own sizes, its side tabs and art names, kept in
--- the module (CLAUDE.md section 6 exception). The book itself is the core's spellbook style
--- (Style.Spellbook).
+-- The journal's own look: its pages' own sizes, its side tabs' icons and art names, kept in the
+-- module (CLAUDE.md section 6 exception). The window is the core's book window (Book.lua,
+-- Style.Book) and its pages the core's spellbook style (Style.Spellbook).
 ns.Look = {
-  -- The window: fixed in size, like the spellbook, with no portrait (and so no strip under its
-  -- title bar).
-  WINDOW_WIDTH = 980,
-  WINDOW_HEIGHT = 680,
   -- A boss's header on the dungeon page: its row's height, and its portrait (the Adventure
   -- Guide's art, a little over half the guide's size, raised this far so its foot stands on the
   -- line's stroke), with the guide's question mark for a boss it has none of.
@@ -102,10 +98,7 @@ ns.Look = {
   -- A row in the dungeon list: its height and how far a dungeon is set in under its heading.
   CATEGORY_HEIGHT = 22,
   CATEGORY_INDENT = 14,
-  -- The side tabs down the window's right edge (Blizzard's LargeSideTabButtonTemplate): the
-  -- first one's distance from the top, the gap between them, and each one's icon.
-  TAB_OFFSET_Y = -60,
-  TAB_GAP = 2,
+  -- Each side tab's icon.
   TAB_ICONS = {
     challenges = "Interface/Icons/achievement_guildperk_honorablemention",
     points = "Interface/Icons/achievement_guildperk_everybodysfriend",

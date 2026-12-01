@@ -255,10 +255,12 @@ end
 
 -- Draws the instance's entrance on the page's card; returns whether there is one to show (no
 -- card without the Map module, no entrance for some instances). The card shows in the loot list's
--- first row, so it scrolls with the loot.
+-- first row, so it scrolls with the loot. A wing's page shows its own door (its name after the
+-- colon).
 local function ShowEntrance(page, instance)
   local card = page.card
-  if not card or not card.preview:ShowDungeon(instance.id, ns.Look.CARD_MAP_LEVEL) then
+  if not card or not card.preview:ShowDungeon(instance.id, ns.Look.CARD_MAP_LEVEL,
+      instance.name:match(": (.+)$")) then
     return false
   end
   local mapInfo = card.preview.uiMapID and C_Map.GetMapInfo(card.preview.uiMapID)

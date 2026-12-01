@@ -10,7 +10,7 @@ local Module = ns.module
 -- is { title, Create(frame), Show(arg), Hide() (optional) }.
 local window
 -- The pages in the side tabs' order, top to bottom.
-local PAGE_ORDER = { "challenges", "points", "dungeons" }
+local PAGE_ORDER = { "challenges", "points", "dungeons", "statistics", "ledger" }
 local pageFrames, tabs = {}, {}
 local shownPage
 -- What the next opening shows (FinishOpening), and the page chosen while the window was closed.

@@ -1,6 +1,8 @@
 local addonName, ns = ...
 local Jukahama = Jukahama
 
+local L = Jukahama.L
+
 -- One loot page of the journal on its own, beside the map (whose boss markers open it): just
 -- the book's page, no window round it, showing an instance's loot from one boss on. The map docks
 -- it (Map module's DockPanel), closing whatever was docked there before (the quest log), and it
@@ -31,7 +33,8 @@ local function CreatePanel()
   panel:SetWidth(ns.Look.BOSS_PAGE_WIDTH)
   -- Catches the pointer, so clicks on the page do not reach what lies under it.
   panel:EnableMouse(true)
-  lootPage = ns.LootPage:Create(Style:CreateSpellbookPage(panel))
+  -- Headed "Loot": the map beside it shows which dungeon.
+  lootPage = ns.LootPage:Create(Style:CreateSpellbookPage(panel), L["Loot"])
   -- Blizzard's close button hides the page (its parent) and plays its own sound.
   local close = CreateFrame("Button", nil, panel, Style.Templates.CLOSE_BUTTON)
   local offset = ns.Look.BOSS_PAGE_CLOSE_OFFSET

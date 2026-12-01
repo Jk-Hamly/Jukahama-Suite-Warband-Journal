@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Jukahama Suite - Warband Journal
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
-## Notes: Replaces the Legacy window with a journal for the whole warband: challenges with the Legacy track, Legacy points, and every dungeon's and raid's boss drops.
+## Notes: Replaces the Legacy window with a journal for the whole warband: challenges with the Legacy track, Legacy points, every dungeon's and raid's boss drops, and every character's statistics, gold and currencies.
 ## Version: 0.1.0
 ## Dependencies: Jukahama_Suite_Core
 ## OptionalDeps: Jukahama_Suite_Map
@@ -17,5 +17,8 @@ JournalLoot.lua
 JournalLootPage.lua
 JournalDungeons.lua
 JournalBossPage.lua
+JournalCharacterTable.lua
+JournalStatistics.lua
+JournalLedger.lua
 JournalWindow.lua
 Options.lua

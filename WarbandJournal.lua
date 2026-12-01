@@ -8,6 +8,11 @@ local Jukahama = Jukahama
 local Module = Jukahama:RegisterModule("WarbandJournal", {
   defaults = {
     enabled = true,
+    -- The loot pages' item filter: the categories hidden (an armor or weapon type as
+    -- "class:subclass", any other item class as "class") -> true. Set from the pages' Filter menu.
+    lootFilter = {
+      hidden = {},
+    },
     layout = {
       isPlaced = true,
       point = "CENTER",
@@ -19,7 +24,7 @@ local Module = Jukahama:RegisterModule("WarbandJournal", {
   -- Saved data rather than settings, kept for the whole account whatever the profile.
   global = {
     -- Every character seen, by Jukahama.Database:GetCharacterKey(): its own record of
-    -- sections (info, legacy, professions, statistics), each captured on its own.
+    -- sections (info, legacy, professions, statistics, ledger), each captured on its own.
     characters = {},
   },
 })
@@ -111,10 +116,11 @@ function Module:OnInitialize()
   self:RegisterOptionsPage()
 end
 
--- Re-applies the settings after the profile changed: the window's place.
+-- Re-applies the settings after the profile changed: the window's place and the loot filter.
 function Module:OnProfileChanged()
   self.db.enabled = true
   self:ApplyLayout()
+  ns.LootPage:ApplyFilter()
 end
 
 -- Takes over the Legacy key and Blizzard's ways into its Legacy window, and starts capturing

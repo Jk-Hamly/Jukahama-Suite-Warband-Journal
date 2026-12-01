@@ -33,8 +33,35 @@ local pages = {}
 local shownCount = 0
 local itemListener
 
+-- Item ID -> its filter category (see GetCategory), or false when the game knows no class for it.
+local categories = {}
+
+-- Returns an item's filter category, its class and its subclass: an armor or weapon type as
+-- "class:subclass", any other item as its class, "class"; nil when the game has no class for it.
+-- The game's instant item data, so it works for items not loaded yet.
+local function GetCategory(itemID)
+  local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(itemID)
+  if not classID then
+    return nil
+  end
+  if classID == Enum.ItemClass.Armor or classID == Enum.ItemClass.Weapon then
+    return classID .. ":" .. subClassID, classID, subClassID
+  end
+  return tostring(classID), classID
+end
+
+-- True when the filter lets an item show.
+local function IsItemShown(itemID)
+  local key = categories[itemID]
+  if key == nil then
+    key = GetCategory(itemID) or false
+    categories[itemID] = key
+  end
+  return not key or not ns.module.db.lootFilter.hidden[key]
+end
+
 -- Returns the loot list's rows for one instance: its entrance card first when it has one
--- (hasCard), then each boss and its items.
+-- (hasCard), then each boss and the items the filter lets show.
 local function BuildLootEntries(instance, hasCard)
   local entries = {}
   if hasCard then
@@ -42,16 +69,188 @@ local function BuildLootEntries(instance, hasCard)
   end
   for _, boss in ipairs(instance.bosses) do
     entries[#entries + 1] = { boss = boss.name, portrait = boss.portrait }
-    local count = 0
+    local count, shown = 0, 0
     for itemID, chance in boss.loot:gmatch("(%d+):([%d%.]+)") do
       count = count + 1
-      entries[#entries + 1] = { itemID = tonumber(itemID), chance = tonumber(chance) }
+      itemID = tonumber(itemID)
+      if IsItemShown(itemID) then
+        shown = shown + 1
+        entries[#entries + 1] = { itemID = itemID, chance = tonumber(chance) }
+      end
     end
     if count == 0 then
-      entries[#entries + 1] = { note = L["No drops of its own recorded."] }
+      entries[#entries + 1] = { note = L["No drops of its own recorded."], owner = boss.name }
+    elseif shown == 0 then
+      entries[#entries + 1] = { note = L["No drops match the filter."], owner = boss.name }
     end
   end
   return entries
+end
+
+-- Returns the Filter menu's text: every item, or how many categories are hidden.
+local function GetFilterText()
+  local hidden = 0
+  for _ in pairs(ns.module.db.lootFilter.hidden) do
+    hidden = hidden + 1
+  end
+  return hidden == 0 and L["All items"] or L["Filter: %d hidden"]:format(hidden)
+end
+
+-- Returns what a loot row shows, the same thing across a filter change: the card, a boss, an
+-- item, or a boss's note.
+local function GetRowKey(entry)
+  if entry.isCard then
+    return "card"
+  elseif entry.boss then
+    return "boss:" .. entry.boss
+  elseif entry.itemID then
+    return entry.itemID
+  end
+  return "note:" .. tostring(entry.owner)
+end
+
+-- Glides a row from distance (its old place, above it when positive) to where it is now: the
+-- group jumps it back at once, then eases it home, so it ends where the list put it.
+local function PlaySlide(row, distance)
+  local slide = row.slide
+  if not slide then
+    slide = row:CreateAnimationGroup()
+    slide.jump = slide:CreateAnimation("Translation")
+    slide.jump:SetDuration(0)
+    slide.jump:SetOrder(1)
+    slide.glide = slide:CreateAnimation("Translation")
+    slide.glide:SetDuration(ns.Look.LOOT_SLIDE_SECONDS)
+    slide.glide:SetSmoothing("OUT")
+    slide.glide:SetOrder(2)
+    row.slide = slide
+  end
+  slide:Stop()
+  slide.jump:SetOffset(0, distance)
+  slide.glide:SetOffset(0, -distance)
+  slide:Play()
+end
+
+-- Fades in a row new to the view.
+local function PlayFadeIn(row)
+  local fade = row.fadeIn
+  if not fade then
+    fade = row:CreateAnimationGroup()
+    local alpha = fade:CreateAnimation("Alpha")
+    alpha:SetFromAlpha(0)
+    alpha:SetToAlpha(1)
+    alpha:SetDuration(ns.Look.LOOT_SLIDE_SECONDS)
+    row.fadeIn = fade
+  end
+  fade:Stop()
+  fade:Play()
+end
+
+-- Each shown row's place before a filter change, by what it shows (GetRowKey).
+local rowTops = {}
+
+-- Notes a shown row's place before the change.
+local function NoteRowTop(row, entry)
+  rowTops[GetRowKey(entry)] = row:GetTop()
+end
+
+-- Moves a shown row smoothly from its place before the change, or fades it in if it was not on
+-- show then.
+local function AnimateRow(row, entry)
+  local before, now = rowTops[GetRowKey(entry)], row:GetTop()
+  if not before then
+    PlayFadeIn(row)
+  elseif now and before ~= now then
+    PlaySlide(row, before - now)
+  end
+end
+
+-- Shows a page's loot for the filter as it is now, keeping its list's place; the rows still
+-- shown glide to their new places instead of jumping.
+local function RefreshPage(page)
+  wipe(rowTops)
+  page.list:ForEachFrame(NoteRowTop)
+  Style:SetListEntries(page.list, BuildLootEntries(page.instance, page.hasCard))
+  page.list:ForEachFrame(AnimateRow)
+end
+
+-- Shows every page's loot again for the filter as it is now.
+local function RefreshPages()
+  for _, page in ipairs(pages) do
+    page.filter:SetDefaultText(GetFilterText())
+    if page.instance and page.area:IsVisible() then
+      RefreshPage(page)
+    end
+  end
+end
+
+-- True while a category shows (its Filter menu box is ticked).
+local function IsCategoryShown(key)
+  return not ns.module.db.lootFilter.hidden[key]
+end
+
+-- Hides or shows a category, and the pages' loot with it.
+local function ToggleCategory(key)
+  local hidden = ns.module.db.lootFilter.hidden
+  hidden[key] = not hidden[key] or nil
+  RefreshPages()
+end
+
+-- Sorts menu entries ({ key, name }) by name.
+local function ByName(a, b)
+  return a.name < b.name
+end
+
+-- Builds a page's Filter menu: Show all, Hide all (every category the shown instance drops, to
+-- tick back the ones wanted), then a submenu each for the armor types, the weapon types and the
+-- other item classes it drops, a box per category.
+local function BuildFilterMenu(page, root)
+  root:CreateButton(L["Show all"], function()
+    wipe(ns.module.db.lootFilter.hidden)
+    RefreshPages()
+  end)
+  if not page.instance then
+    return
+  end
+  local armor, weapon = Enum.ItemClass.Armor, Enum.ItemClass.Weapon
+  local armorTypes, weaponTypes, others, seen = {}, {}, {}, {}
+  for _, boss in ipairs(page.instance.bosses) do
+    for itemID in boss.loot:gmatch("(%d+):") do
+      local key, classID, subClassID = GetCategory(tonumber(itemID))
+      if key and not seen[key] then
+        seen[key] = true
+        local name
+        if subClassID then
+          name = C_Item.GetItemSubClassInfo(classID, subClassID)
+        else
+          name = C_Item.GetItemClassInfo(classID)
+        end
+        local list = classID == armor and armorTypes or classID == weapon and weaponTypes
+          or others
+        list[#list + 1] = { key = key, name = name or key }
+      end
+    end
+  end
+  root:CreateButton(L["Hide all"], function()
+    local hidden = ns.module.db.lootFilter.hidden
+    for key in pairs(seen) do
+      hidden[key] = true
+    end
+    RefreshPages()
+  end)
+  for _, group in ipairs({
+    { C_Item.GetItemClassInfo(armor), armorTypes },
+    { C_Item.GetItemClassInfo(weapon), weaponTypes },
+    { L["Other"], others },
+  }) do
+    local list = group[2]
+    if #list > 0 then
+      table.sort(list, ByName)
+      local submenu = root:CreateButton(group[1])
+      for _, category in ipairs(list) do
+        submenu:CreateCheckbox(category.name, IsCategoryShown, ToggleCategory, category.key)
+      end
+    end
+  end
 end
 
 -- Draws the instance's entrance on the page's card; returns whether there is one to show (no
@@ -80,8 +279,103 @@ local function FindBossRow(entries, bossName)
   return nil
 end
 
--- Shows one boss (a soft bar behind its portrait and name, which stand on a line across the
--- page), an item with its drop chance, or a note; waiting holds the items still loading.
+-- Item ID -> its type as its tooltip names it (see GetEquipTypeText), or false for none.
+local equipTypes = {}
+
+-- Returns the type an equippable item's tooltip names beside its slot, singular as the tooltip
+-- writes it (Sword, Crossbow, Plate), or nil (none, or the item not loaded yet: asked again then).
+local function GetEquipTypeText(itemID)
+  local known = equipTypes[itemID]
+  if known ~= nil then
+    return known or nil
+  end
+  local data = C_TooltipInfo.GetItemByID(itemID)
+  if not data or not data.lines then
+    return nil
+  end
+  local text = false
+  for _, line in ipairs(data.lines) do
+    if line.type == Enum.TooltipDataLineType.EquipSlot then
+      text = line.rightText and line.rightText ~= "" and line.rightText or false
+      break
+    end
+  end
+  equipTypes[itemID] = text
+  return text or nil
+end
+
+-- How a melee weapon is held, by its slot: the words put before its type (One-Handed Axe).
+local HAND_WORDS = {
+  INVTYPE_WEAPON = L["One-Handed %s"],
+  INVTYPE_WEAPONMAINHAND = L["One-Handed %s"],
+  INVTYPE_WEAPONOFFHAND = L["One-Handed %s"],
+  INVTYPE_2HWEAPON = L["Two-Handed %s"],
+}
+
+-- Returns an item's type as its row names it: an equippable item's as its tooltip writes it
+-- (singular: Crossbow, Plate), a melee weapon's after how it is held (One-Handed Axe,
+-- Two-Handed Sword), a recipe's after its profession (Enchanting Recipe), its slot for the
+-- jewellery and trinkets the game files as generic armor (Finger, Neck, Trinket), else its
+-- subclass; nil when the game has none.
+local function GetItemTypeText(itemID)
+  local _, itemType, itemSubType, equipLoc, _, classID, subClassID =
+    C_Item.GetItemInfoInstant(itemID)
+  local equipType = GetEquipTypeText(itemID)
+  if equipType then
+    local hand = HAND_WORDS[equipLoc]
+    return hand and hand:format(equipType) or equipType
+  end
+  if classID == Enum.ItemClass.Recipe and itemSubType and itemType then
+    return L["%s %s"]:format(itemSubType, itemType)
+  end
+  if classID == Enum.ItemClass.Armor and subClassID == Enum.ItemArmorSubclass.Generic
+      and equipLoc and _G[equipLoc] then
+    return _G[equipLoc]
+  end
+  return itemSubType or itemType
+end
+
+-- Writes an item's type just after its name, a step smaller and lighter than it: the name
+-- keeps only its own text's width (cut short, never under the type, when the row is too narrow).
+local function ShowItemType(row, itemID, hasName)
+  local Look = ns.Look
+  local text = hasName and GetItemTypeText(itemID) or ""
+  if not row.itemType then
+    row.itemType = row:CreateFontString(nil, "ARTWORK", Look.LOOT_TYPE_FONT)
+    row.itemType:SetWordWrap(false)
+    row.itemType:SetPoint("BOTTOMLEFT", row.name, "BOTTOMRIGHT", Spellbook.HEADING_GAP, 0)
+  end
+  row.itemType:SetTextColor(unpack(Look.LOOT_TYPE_COLOR))
+  row.itemType:SetText(text)
+  row.itemType:SetShown(text ~= "")
+  -- The entry's left anchor stays (found by name: the points come back in no set order), raised
+  -- to leave room between the name and the drop chance; its right one stays only without a type,
+  -- else it would stretch the name across the row, under the type.
+  local left
+  for index = 1, row.name:GetNumPoints() do
+    local point, relativeTo, relativePoint, x, y = row.name:GetPoint(index)
+    if point:find("LEFT") then
+      left = { point, relativeTo, relativePoint, x, y + Look.LOOT_LINE_GAP / 2 }
+    end
+  end
+  if not left then
+    return
+  end
+  row.name:ClearAllPoints()
+  row.name:SetPoint(unpack(left))
+  if text == "" then
+    row.name:SetPoint("RIGHT")
+    return
+  end
+  local nameLeft = Spellbook.ENTRY_TEXT_GAP * 1.5 + Spellbook.ENTRY_ICON_SIZE
+  local room = row:GetWidth() - nameLeft - row.itemType:GetUnboundedStringWidth()
+    - Spellbook.HEADING_GAP
+  local width = row.name:GetUnboundedStringWidth()
+  row.name:SetWidth(room > 0 and math.min(width, room) or width)
+end
+
+-- Shows one boss (its portrait and name, which stand on a line across the page), an item with
+-- its type and drop chance, or a note; waiting holds the items still loading.
 local function InitLootRow(row, entry, waiting)
   local Look = ns.Look
   if not row.boss then
@@ -90,9 +384,6 @@ local function InitLootRow(row, entry, waiting)
     row.bossLine:SetHeight(Spellbook.DIVIDER_HEIGHT)
     row.bossLine:SetPoint("BOTTOMLEFT", 0, Spellbook.HEADING_GAP)
     row.bossLine:SetPoint("RIGHT")
-    row.bossBand = row:CreateTexture(nil, "BACKGROUND")
-    row.bossBand:SetTexture(Look.BOSS_BAND_FILE)
-    row.bossBand:SetTexCoord(unpack(Look.BOSS_BAND_TEXCOORD))
     row.portrait = row:CreateTexture(nil, "ARTWORK")
     row.portrait:SetSize(Look.BOSS_PORTRAIT_SIZE[1], Look.BOSS_PORTRAIT_SIZE[2])
     -- Stands on the line's stroke, which runs through the middle of its art.
@@ -100,12 +391,8 @@ local function InitLootRow(row, entry, waiting)
       Look.BOSS_PORTRAIT_RAISE - Spellbook.DIVIDER_HEIGHT / 2)
     row.boss = Style:CreateSpellbookText(row, Spellbook.FONT_NAME)
     row.boss:SetPoint("BOTTOMLEFT", row.bossLine, "TOPLEFT", Spellbook.ENTRY_TEXT_GAP
-      + Look.BOSS_PORTRAIT_SIZE[1], 0)
+      + Look.BOSS_PORTRAIT_SIZE[1], Look.BOSS_NAME_RAISE)
     row.boss:SetWordWrap(false)
-    -- The glow sits behind the name alone, as wide as the name with room round it.
-    local pad = Look.BOSS_BAND_PAD
-    row.bossBand:SetPoint("TOPLEFT", row.boss, "TOPLEFT", -pad[1], pad[2])
-    row.bossBand:SetPoint("BOTTOMRIGHT", row.boss, "BOTTOMRIGHT", pad[1], -pad[2])
     row.note = Style:CreateSpellbookText(row, Spellbook.FONT_DETAIL)
     row.note:SetPoint("LEFT", Spellbook.ENTRY_TEXT_GAP / 2, 0)
   end
@@ -114,7 +401,6 @@ local function InitLootRow(row, entry, waiting)
   row.boss:SetShown(entry.boss ~= nil)
   row.bossLine:SetShown(entry.boss ~= nil)
   row.portrait:SetShown(entry.boss ~= nil)
-  row.bossBand:SetShown(entry.boss ~= nil)
   if entry.boss then
     -- The Adventure Guide's own portrait, or its question mark for a boss it has none of.
     row.portrait:SetTexture(entry.portrait or Look.BOSS_PORTRAIT_DEFAULT)
@@ -128,6 +414,7 @@ local function InitLootRow(row, entry, waiting)
       row.iconFrame:Hide()
       row.name:Hide()
       row.detail:Hide()
+      row.itemType:Hide()
       row:SetAlpha(1)
     end
     return
@@ -149,19 +436,28 @@ local function InitLootRow(row, entry, waiting)
   -- (a font object brings its own colour; the name's is set below).
   if not row.hasLootFonts then
     row.hasLootFonts = true
-    row.name:SetFontObject(Look.LOOT_FONT_NAME)
+    row.name:SetFontObject(Look.LOOT_ITEM_FONT)
+    row.name:SetShadowOffset(unpack(Look.LOOT_NAME_SHADOW_OFFSET))
+    row.name:SetShadowColor(unpack(Look.LOOT_NAME_SHADOW_COLOR))
     row.detail:SetFontObject(Look.LOOT_FONT_DETAIL)
     Style:ApplySpellbookTextColor(row.detail)
+    -- Lowered as the name is raised (ShowItemType), so the two lines sit further apart.
+    row.detail:ClearAllPoints()
+    row.detail:SetPoint("TOPLEFT", row.icon, "RIGHT", Spellbook.ENTRY_TEXT_GAP,
+      -(Spellbook.ENTRY_LINE_GAP + Look.LOOT_LINE_GAP) / 2 - Spellbook.ENTRY_TEXT_DROP)
+    row.detail:SetPoint("RIGHT")
   end
   -- Quality colours are made for dark panels: the plain grades keep the book's ink.
   local quality = C_Item.GetItemQualityByID(itemID)
   if quality and quality >= Enum.ItemQuality.Uncommon then
     -- Its fourth return is the quality's name, not an alpha.
     local r, g, b = C_Item.GetItemQualityColor(quality)
-    row.name:SetTextColor(r, g, b)
+    local shade = Look.LOOT_QUALITY_SHADE
+    row.name:SetTextColor(r * shade, g * shade, b * shade)
   else
     Style:ApplySpellbookTextColor(row.name)
   end
+  ShowItemType(row, itemID, name ~= nil)
 end
 
 -- Shows an item's tooltip.
@@ -310,11 +606,18 @@ local function OnPageShown()
   end
 end
 
-local function OnPageHidden()
+local function OnPageHidden(area)
+  -- Hidden until the page is filled again, so the menu is built then (CLAUDE.md section 9).
+  area.lootPage.filter:Hide()
   shownCount = shownCount - 1
   if shownCount == 0 then
     ns.module:UnregisterEvent("ITEM_DATA_LOAD_RESULT")
   end
+end
+
+-- Applies the loot filter again (after a profile change).
+function LootPage:ApplyFilter()
+  RefreshPages()
 end
 
 -- Sets the function told of every item that arrives (itemID, success) while a page shows.
@@ -322,11 +625,11 @@ function LootPage:SetItemListener(listener)
   itemListener = listener
 end
 
--- Builds a loot page in area (a spellbook page's writing area): its heading, entrance card and
--- scrolling list. Returns the page.
-function LootPage:Create(area)
+-- Builds a loot page in area (a spellbook page's writing area): its heading (title when given,
+-- else the instance's name), entrance card and scrolling list. Returns the page.
+function LootPage:Create(area, title)
   local Look = ns.Look
-  local page = setmetatable({ area = area, waiting = {}, isRedrawQueued = false },
+  local page = setmetatable({ area = area, title = title, waiting = {}, isRedrawQueued = false },
     { __index = LootPage })
   page.redraw = function()
     Redraw(page)
@@ -336,6 +639,18 @@ function LootPage:Create(area)
   end
   local line
   page.heading, line = Style:AddSpellbookHeading(area, "")
+  -- The Filter menu by the heading, on the page's corner (the heading's line hangs from its
+  -- title, so anchoring the menu to that line would make a loop).
+  page.filter = Style:CreateDropdown(area, Look.LOOT_FILTER_WIDTH)
+  page.filter:SetPoint("TOPRIGHT")
+  page.filter:SetSelectionText(GetFilterText)
+  page.filter:SetDefaultText(GetFilterText())
+  page.filter:SetupMenu(function(_, root)
+    BuildFilterMenu(page, root)
+  end)
+  page.filter:Hide()
+  page.heading:SetPoint("RIGHT", page.filter, "LEFT", -Spellbook.HEADING_GAP, 0)
+  area.lootPage = page
   -- The entrance card: the Map module's location card (a soft link), so none without it.
   local map = Jukahama:GetModule(MAP_MODULE)
   if map and map.isEnabled and map.CreateLocationCard then
@@ -383,8 +698,10 @@ end
 -- header, and that row pulses softly; with neither, or neither found, the list starts at the top.
 function LootPage:ShowInstance(instance, bossName, itemID)
   wipe(self.waiting)
-  self.heading:SetText(instance.name)
-  local entries = BuildLootEntries(instance, ShowEntrance(self, instance))
+  self.heading:SetText(self.title or instance.name)
+  self.instance, self.hasCard = instance, ShowEntrance(self, instance)
+  self.filter:Show()
+  local entries = BuildLootEntries(instance, self.hasCard)
   local row = itemID and FindItemRow(entries, itemID)
   local alignment = ScrollBoxConstants.AlignCenter
   if not row and bossName then

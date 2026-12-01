@@ -43,7 +43,7 @@ function Module:RegisterOptionsPage()
 
     Options:AddHeading(layout, L["Saved characters"], "HEADER")
     Options:AddDescription(layout, L["Every character you log in on is saved for the journal, "
-      .. "with its level, Legacy, professions and statistics."])
+      .. "with its level, Legacy, professions, statistics, gold and currencies."])
     local tooltip = L["Choose a character, then Forget (click twice): its saved information is "
       .. "removed until you log in on it again."]
     local dropdown = Options:AddDropdown(layout, L["Forget a character"], BuildCharacterMenu,

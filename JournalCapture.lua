@@ -2,7 +2,8 @@ local addonName, ns = ...
 local Jukahama = Jukahama
 
 -- Captures what the journal shows for the whole warband, for the character playing: who it is,
--- its Legacy progress, its professions and its statistics. Each is a section of the character's
+-- its Legacy progress, its professions, its statistics and its ledger (gold and currencies).
+-- Each is a section of the character's
 -- record in the module's account-wide data, written on its own, so capturing one never wipes
 -- another (a section the game cannot give now keeps what was captured before). Every section can
 -- be captured again from the game at any time.
@@ -18,6 +19,7 @@ local STATISTICS_CATEGORIES_PER_FRAME = 4
 
 local isStarted = false
 local isStatisticsQueued, isLegacyQueued, isProfessionsQueued = false, false, false
+local isLedgerQueued = false
 local statisticsTicker
 
 -- Returns this character's record, made on first use.
@@ -50,13 +52,19 @@ function Capture.ApplyProfessions(record, professions)
   end
 end
 
--- Captures who the character is: name, realm, class, level, faction and when it was last seen.
+-- Captures who the character is: name, realm, class (its file name and as the game names it),
+-- race (likewise) and sex, level, faction and when it was last seen.
 function Capture:CaptureCharacter(level)
-  local _, classFile = UnitClass("player")
+  local className, classFile = UnitClass("player")
+  local raceName, raceFile = UnitRace("player")
   GetRecord().info = {
     name = UnitName("player"),
     realm = GetRealmName(),
     class = classFile,
+    className = className,
+    race = raceFile,
+    raceName = raceName,
+    sex = UnitSex("player"),
     level = level or UnitLevel("player"),
     faction = UnitFactionGroup("player"),
     seen = time(),
@@ -146,6 +154,31 @@ function Capture:CaptureStatistics()
   end)
 end
 
+-- Captures the character's gold and the currencies its currency tab lists, each with its name,
+-- icon, amount and the heading it is listed under. The tab lists only the currencies under the
+-- headings the player has open, and the player's choice is left alone: a currency under a closed
+-- heading keeps the amount captured before.
+-- shortcut: amounts under a closed heading can be stale; capture through
+-- C_CurrencyInfo.GetCurrencyInfo by ID if players report it.
+function Capture:CaptureLedger()
+  local record = GetRecord()
+  local ledger = record.ledger or { currencies = {} }
+  ledger.money = GetMoney()
+  local header
+  for index = 1, C_CurrencyInfo.GetCurrencyListSize() do
+    local info = C_CurrencyInfo.GetCurrencyListInfo(index)
+    if info and info.isHeader then
+      header = info.name
+    elseif info and info.currencyID then
+      local currency = ledger.currencies[info.currencyID] or {}
+      currency.name, currency.icon = info.name, info.iconFileID
+      currency.quantity, currency.header = info.quantity, header
+      ledger.currencies[info.currencyID] = currency
+    end
+  end
+  record.ledger = ledger
+end
+
 -- Captures one section on the next frame, however many of its events arrive in this one.
 local function QueueLegacy()
   if not isLegacyQueued then
@@ -164,6 +197,17 @@ local function QueueProfessions()
     C_Timer.After(0, function()
       isProfessionsQueued = false
       Capture:CaptureProfessions()
+    end)
+  end
+end
+
+-- Captures the ledger on the next frame.
+local function QueueLedger()
+  if not isLedgerQueued then
+    isLedgerQueued = true
+    C_Timer.After(0, function()
+      isLedgerQueued = false
+      Capture:CaptureLedger()
     end)
   end
 end
@@ -197,6 +241,7 @@ function Capture:Start()
   local Events = Jukahama.Events
   self:CaptureCharacter()
   self:CaptureProfessions()
+  self:CaptureLedger()
   Events:Register(Capture, "PLAYER_ENTERING_WORLD", OnEnteringWorld)
   Events:Register(Capture, "PLAYER_LEVEL_UP", function(_, _, level)
     Capture:CaptureCharacter(level)
@@ -208,6 +253,8 @@ function Capture:Start()
   Events:Register(Capture, "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", QueueLegacy)
   Events:Register(Capture, "TRAIT_TREE_CURRENCY_INFO_UPDATED", QueueLegacy)
   Events:Register(Capture, "CRITERIA_UPDATE", QueueStatistics)
+  Events:Register(Capture, "PLAYER_MONEY", QueueLedger)
+  Events:Register(Capture, "CURRENCY_DISPLAY_UPDATE", QueueLedger)
 end
 
 -- Returns every captured character's record, by character key.

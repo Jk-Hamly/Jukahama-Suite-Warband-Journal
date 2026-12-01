@@ -1,4 +1,5 @@
 local addonName, ns = ...
+local Jukahama = Jukahama
 
 -- The journal's own look: its window, its pages' own sizes, its side tabs and art names, kept in
 -- the module (CLAUDE.md section 6 exception). The book itself is the core's spellbook style
@@ -8,18 +9,14 @@ ns.Look = {
   -- title bar).
   WINDOW_WIDTH = 980,
   WINDOW_HEIGHT = 680,
-  -- A boss's header on the dungeon page: its row's height, the spellbook's soft backplate glow
-  -- behind its name (atlas spellbook-list-backplate, texels 1-317 x 313-419 of its 1024 sheet,
-  -- whose glow is not centred: measured, its centre is 123, 49 into the art, so it is cropped to
-  -- 246 x 98 round that centre) and how far the glow reaches past the name, and its portrait
-  -- (the Adventure Guide's art, a little over half the guide's size, raised this far so its foot
-  -- stands on the line's stroke), with the guide's question mark for a boss it has none of.
+  -- A boss's header on the dungeon page: its row's height, and its portrait (the Adventure
+  -- Guide's art, a little over half the guide's size, raised this far so its foot stands on the
+  -- line's stroke), with the guide's question mark for a boss it has none of.
   BOSS_ROW_HEIGHT = 72,
-  BOSS_BAND_FILE = 5506565, -- interface/spellbook/spellbookelements
-  BOSS_BAND_TEXCOORD = { 1 / 1024, 247 / 1024, 313 / 1024, 411 / 1024 },
-  BOSS_BAND_PAD = { 28, 12 },
   BOSS_PORTRAIT_SIZE = { 88, 44 },
   BOSS_PORTRAIT_RAISE = 3,
+  -- How far a boss's name stands above its line, clear of the line's stroke.
+  BOSS_NAME_RAISE = 3,
   BOSS_PORTRAIT_DEFAULT = "Interface/EncounterJournal/UI-EJ-BOSS-Default",
   -- The entrance card under a dungeon's name: its height, and the MapGen level its map is drawn
   -- at (the quest log card's, Style.QuestLog.CARD_LEVEL).
@@ -44,10 +41,27 @@ ns.Look = {
   -- a boss (an item shows its own icon), at this size.
   SUGGESTION_ICONS = { dungeon = "dungeon", raid = "raid", boss = "dungeonskull" },
   SUGGESTION_ICON_SIZE = 16,
-  -- An item on the dungeon page: its name's and drop chance's fonts, a step under the
-  -- spellbook's entry fonts (16 and 12).
-  LOOT_FONT_NAME = "SystemFont_Med3",
+  -- An item on the dungeon page: its drop chance's font, a step under the spellbook's entry
+  -- detail font (12).
   LOOT_FONT_DETAIL = "SystemFont_Small2",
+  -- An item's name, and its type beside it, in the instance list's lettering (the SystemFont
+  -- family, as its drop chance: 13 for the name, 11 for the type); its quality colour darkened
+  -- to this share, as those colours are made for dark panels; and the extra room between its
+  -- name and its drop chance, in all.
+  LOOT_ITEM_FONT = "SystemFont_Med2",
+  LOOT_TYPE_FONT = "SystemFont_Small2",
+  LOOT_QUALITY_SHADE = 0.8,
+  LOOT_LINE_GAP = 2,
+  -- A soft shadow under an item's name: its offset (x, y) and colour (r, g, b, a).
+  LOOT_NAME_SHADOW_OFFSET = { 1, -1 },
+  LOOT_NAME_SHADOW_COLOR = { 0, 0, 0, 0.4 },
+  -- An item's type beside its name: a lighter brown than the book's ink.
+  LOOT_TYPE_COLOR = { 0.42, 0.3, 0.17 },
+  -- The loot page's Filter menu, by its heading: its width.
+  LOOT_FILTER_WIDTH = 130,
+  -- As the filter changes, the loot rows still shown glide to their new places over this many
+  -- seconds (easing out), and rows new to the view fade in over it.
+  LOOT_SLIDE_SECONDS = 0.2,
   -- The room a challenge's row keeps above and below its wrapped text, in all.
   CHALLENGE_ROW_PADDING = 8,
   -- The challenges' categories: each top category's heading (its row's height), and the
@@ -96,7 +110,41 @@ ns.Look = {
     challenges = "Interface/Icons/achievement_guildperk_honorablemention",
     points = "Interface/Icons/achievement_guildperk_everybodysfriend",
     dungeons = "Interface/Icons/achievement_boss_ragnaros",
+    statistics = "Interface/Icons/inv_misc_book_09",
+    ledger = "Interface/Icons/inv_misc_coin_01",
   },
+  -- The tables comparing the warband's characters (statistics, ledger; JournalCharacterTable.lua):
+  -- how many characters' columns the right page holds, the header over them (each one's round
+  -- portrait: its size, the circle it is cut to, the ring round it (the map's boss portraits'
+  -- ring, the share of it the portrait fills), the art of a character captured before its race
+  -- was, and UnitSex's number for female, which picks the race art) and a row's height, the
+  -- fonts of a category and of a row's name and values, how far each level of rows is set in, a
+  -- row's icon, the room beside each value, and the width of the paging arrows' buttons.
+  TABLE_COLUMNS = 4,
+  TABLE_HEADER_HEIGHT = 50,
+  TABLE_PORTRAIT_SIZE = 32,
+  TABLE_PORTRAIT_MASK = "Interface/CharacterFrame/TempPortraitAlphaMask",
+  TABLE_PORTRAIT_RING_FILE = Jukahama.Style.Map.INSTANCE_BOSS_RING_FILE,
+  TABLE_PORTRAIT_RING_TEXCOORD = Jukahama.Style.Map.INSTANCE_BOSS_RING_TEXCOORD,
+  TABLE_PORTRAIT_RING_SHARE = Jukahama.Style.Map.INSTANCE_BOSS_PORTRAIT_SHARE,
+  TABLE_PORTRAIT_UNKNOWN = "Interface/Icons/INV_Misc_QuestionMark",
+  FEMALE_SEX = 3,
+  TABLE_ROW_HEIGHT = 20,
+  -- A category's row: its height (room above its heading, the heading, the spellbook's line
+  -- under it) and how far its line sits up from the row's bottom.
+  TABLE_CATEGORY_HEIGHT = 46,
+  TABLE_LINE_LIFT = 3,
+  TABLE_CATEGORY_FONT = "SystemFont_Med3",
+  TABLE_NAME_FONT = "SystemFont_Small2",
+  TABLE_INDENT = 12,
+  TABLE_ICON_SIZE = 16,
+  TABLE_VALUE_PADDING = 8,
+  TABLE_PAGE_BUTTON_WIDTH = 28,
+  -- How far the text by a table's left heading (the ledger's warband gold) sits down from the
+  -- page's top, to stand on the heading's baseline (the title's font is the taller).
+  TABLE_HEADING_TEXT_DROP = 8,
+  -- The ledger's gold row's icon.
+  LEDGER_GOLD_ICON = "Interface/Icons/inv_misc_coin_01",
   -- The Legacy points page: Blizzard's own tree panel, laid out as its Legacy window does (its
   -- background, the tree buttons, the points summary and the tree), and the way back to
   -- Blizzard's window at the bottom left.

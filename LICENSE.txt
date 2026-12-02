@@ -24,3 +24,5 @@ JournalLoot.lua is not covered by the MIT License above: it is data from
 ForeverDB.net (https://foreverdb.net), under the GNU General Public License v3.0
 with its attribution term (its notice line stays in the file, and reuse credits
 "Data from ForeverDB.net (https://foreverdb.net)").
+
+Source: https://github.com/Jk-Hamly/Jukahama-Suite-Warband-Journal
